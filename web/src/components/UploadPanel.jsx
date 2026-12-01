@@ -69,8 +69,25 @@ export function UploadPanel({ data }) {
         />
       </div>
 
+      {data.jobProgress ? (
+        <div className="job-progress" role="status" aria-live="polite" data-testid="job-progress">
+          <div className="job-progress-head">
+            <span>{data.jobProgress.status === 'queued' ? 'Queued' : 'Parsing in worker'}</span>
+            <span>{data.jobProgress.progress ?? 0}%</span>
+          </div>
+          <div className="job-progress-track" aria-hidden="true">
+            <span style={{ width: `${Math.max(2, data.jobProgress.progress ?? 0)}%` }} />
+          </div>
+          <p className="job-progress-foot">
+            {data.jobProgress.processedPackets
+              ? `${data.jobProgress.processedPackets.toLocaleString('en-US')} packets read`
+              : 'Waiting for the parser'}
+          </p>
+        </div>
+      ) : null}
+
       <div className="intake-actions">
-        <button type="button" className="btn primary" onClick={analyze} disabled={!file || busy}>
+        <button type="button" className="btn primary" onClick={analyze} disabled={!file || busy} data-testid="analyze-file">
           <FileUp size={15} />
           {data.action === 'analyze' ? 'Parsing…' : 'Analyze capture'}
         </button>
@@ -83,7 +100,7 @@ export function UploadPanel({ data }) {
       <div className="intake-notes">
         <p>Classic PCAP only — not pcapng.</p>
         <p>The parser reads Ethernet, IPv4, TCP/UDP, TLS SNI, DNS queries, and HTTP Host headers.</p>
-        <p>Captures are parsed in memory; only the flow summary is stored in MongoDB.</p>
+        <p>Uploads stream to a temp file, parse in a worker thread, and are deduplicated by file hash and rules.</p>
       </div>
     </section>
   );

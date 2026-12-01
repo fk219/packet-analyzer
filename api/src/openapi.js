@@ -11,6 +11,12 @@ export const openapi = {
     '/api/health': {
       get: { summary: 'Health and MongoDB readiness', responses: { 200: { description: 'Ready' }, 503: { description: 'Database unavailable' } } }
     },
+    '/api/health/ready': {
+      get: { summary: 'Mongo ping and queue depth', responses: { 200: { description: 'Ready' }, 503: { description: 'Database unavailable' } } }
+    },
+    '/api/metrics': {
+      get: { summary: 'Job counts, queue depth, parser percentiles, run totals', responses: { 200: { description: 'Metrics' } } }
+    },
     '/api/openapi.json': {
       get: { summary: 'This OpenAPI contract', responses: { 200: { description: 'OpenAPI JSON' } } }
     },
@@ -28,12 +34,24 @@ export const openapi = {
     },
     '/api/analyze': {
       post: {
-        summary: 'Upload and parse a classic PCAP',
+        summary: 'Upload a classic PCAP and create an analysis job',
         requestBody: {
           required: true,
           content: { 'multipart/form-data': { schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } } }
         },
-        responses: { 201: { description: 'Stored analysis' }, 400: { description: 'Invalid PCAP' }, 429: { description: 'Rate limited' } }
+        responses: {
+          202: { description: 'Job queued', content: { 'application/json': { schema: { $ref: '#/components/schemas/Job' } } } },
+          200: { description: 'Reused an existing analysis for the same file and rules' },
+          400: { description: 'Invalid PCAP' },
+          429: { description: 'Rate limited' }
+        }
+      }
+    },
+    '/api/jobs/{id}': {
+      get: {
+        summary: 'Analysis job status and progress',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Job' }, 404: { description: 'Not found' } }
       }
     },
     '/api/analyze/demo': {
@@ -67,6 +85,21 @@ export const openapi = {
           blockedApps: { type: 'array', items: { type: 'string' }, example: ['TikTok', 'BitTorrent'] },
           blockedDomains: { type: 'array', items: { type: 'string' }, example: ['example.com'] },
           blockedIps: { type: 'array', items: { type: 'string' } }
+        }
+      },
+      Job: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          filename: { type: 'string' },
+          status: { type: 'string', enum: ['queued', 'processing', 'ready', 'failed'] },
+          progress: { type: 'integer', minimum: 0, maximum: 100 },
+          processedPackets: { type: 'integer' },
+          attempts: { type: 'integer' },
+          error: { type: 'string' },
+          runId: { type: 'string', nullable: true },
+          durationMs: { type: 'integer', nullable: true },
+          createdAt: { type: 'string', format: 'date-time' }
         }
       }
     }

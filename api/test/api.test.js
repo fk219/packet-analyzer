@@ -20,9 +20,20 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await models.Analysis.deleteMany({});
+  await models.AnalysisJob.deleteMany({});
   await models.Rule.deleteMany({});
   await seedRules();
 }, 30000);
+
+const pollJob = async (jobId) => {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const response = await request(app).get(`/api/jobs/${jobId}`);
+    if (response.status !== 200) return response;
+    if (['ready', 'failed'].includes(response.body.job.status)) return response;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Analysis job did not finish');
+};
 
 afterAll(async () => {
   await db.disconnectDb();
@@ -66,6 +77,46 @@ describe('Packet analyzer API', () => {
 
     const analyzed = await request(app).post('/api/analyze/demo');
     expect(analyzed.body.run.blockedFlowCount).toBe(0);
+  });
+
+  it('queues an uploaded capture, parses it in a worker, and deduplicates it', async () => {
+    const { buildDemoPcap } = await import('../src/sample.js');
+    const capture = buildDemoPcap();
+
+    const upload = await request(app)
+      .post('/api/analyze')
+      .attach('file', capture, 'demo.pcap');
+    expect(upload.status).toBe(202);
+    expect(upload.body.job.status).toBe('queued');
+
+    const job = await pollJob(upload.body.job.id);
+    expect(job.status).toBe(200);
+    expect(job.body.job.status).toBe('ready');
+    expect(job.body.job.progress).toBe(100);
+    expect(job.body.job.runId).toBeTruthy();
+
+    const run = await request(app).get(`/api/runs/${job.body.job.runId}`);
+    expect(run.status).toBe(200);
+    expect(run.body.run.packetCount).toBe(22);
+    expect(run.body.run.parseMs).toBeGreaterThanOrEqual(0);
+
+    const duplicate = await request(app)
+      .post('/api/analyze')
+      .attach('file', capture, 'demo.pcap');
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.body.reused).toBe(true);
+    expect(duplicate.body.run.id).toBe(job.body.job.runId);
+
+    const metrics = await request(app).get('/api/metrics');
+    expect(metrics.body.jobs.ready).toBe(1);
+    expect(metrics.body.runs).toBe(1);
+  });
+
+  it('reports readiness and worker metrics', async () => {
+    const ready = await request(app).get('/api/health/ready');
+    expect(ready.status).toBe(200);
+    expect(ready.body.database).toBe('up');
+    expect(ready.body.jobs).toBeTruthy();
   });
 
   it('rejects a file that is not a PCAP', async () => {

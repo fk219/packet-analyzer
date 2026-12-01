@@ -10,6 +10,7 @@ export function useLab() {
   const [action, setAction] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [jobProgress, setJobProgress] = useState(null);
 
   const refreshRuns = useCallback(async () => {
     const response = await api.runs(20);
@@ -58,14 +59,38 @@ export function useLab() {
     }
   };
 
+  const waitForJob = async (jobId) => {
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+      const response = await api.job(jobId);
+      const job = response.job;
+      setJobProgress(job);
+      if (job.status === 'ready') return job;
+      if (job.status === 'failed') throw new Error(job.error || 'Capture analysis failed.');
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    throw new Error('Capture analysis is taking longer than expected.');
+  };
+
   const analyzeFile = (file) =>
     withAction('analyze', async () => {
       const response = await api.analyze(file);
-      setRun(response.run);
+
+      if (response.reused) {
+        setRun(response.run);
+        await refreshRuns();
+        setNotice('Reused the existing analysis for this capture and rule set.');
+        return response.run;
+      }
+
+      setJobProgress(response.job);
+      const job = await waitForJob(response.job.id);
+      const detail = await api.run(job.runId);
+      setRun(detail.run);
       await refreshRuns();
-      setNotice(`Analyzed ${response.run.filename}.`);
-      return response.run;
-    });
+      setNotice(`Analyzed ${detail.run.filename} in ${detail.run.parseMs} ms.`);
+      setJobProgress(null);
+      return detail.run;
+    }).finally(() => setJobProgress(null));
 
   const runDemo = () =>
     withAction('demo', async () => {
@@ -116,6 +141,7 @@ export function useLab() {
     action,
     error,
     notice,
+    jobProgress,
     setNotice,
     setError,
     analyzeFile,

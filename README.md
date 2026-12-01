@@ -6,27 +6,37 @@
 [![Portfolio](https://img.shields.io/badge/portfolio-furqankhan.dev-111111?style=flat-square)](https://furqankhan.dev)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-PacketAnalyzer is a browser lab for classic PCAP captures. Upload a capture or run the synthetic demo, and it decodes the packets, identifies applications from TLS SNI, DNS query names, and HTTP Host headers, folds traffic into five-tuple flows, applies blocking rules, and stores the run with the rules that were active. It is for developers who want to see how a DPI pipeline works without a desktop analyzer or a production network tap.
+PacketAnalyzer is a browser lab for classic PCAP captures. Upload a capture or run the synthetic demo, and it decodes the packets, identifies applications from TLS SNI, DNS query names, and HTTP Host headers, folds traffic into five-tuple flows, applies blocking rules, and stores the run with the rules that were active.
+
+It is for developers who want to see how a DPI pipeline works without a desktop analyzer or a production network tap.
 
 Part of [Furqan Khan's portfolio](https://furqankhan.dev).
 
-**Live:** https://packetanalyzer.furqankhan.dev · **Source:** https://github.com/fk219/packet-analyzer · **Case study:** https://furqankhan.dev
+**Live:** https://packetanalyzer.furqankhan.dev · **API readiness:** https://packet-analyzer-api-ud0m.onrender.com/api/health/ready · **Source:** https://github.com/fk219/packet-analyzer · **Case study:** https://furqankhan.dev
 
 ## What it is
 
-The project has two surfaces. The React app is the instrument panel: a Capture page for uploads and the demo, a History page for saved runs, a run detail view, and a How it works page. The Express API does the actual work: PCAP decoding, application identification, flow aggregation, rule application, and MongoDB persistence. This is a MERN rebuild of an earlier C++ DPI engine; the original C++ implementation and sample captures remain in `engine/`.
+The project has two surfaces:
 
-Uploads are parsed in memory and capped at 8 MB by default. The database keeps the analysis summary, flows, domain counts, and a short packet trace, not the raw payloads. On first boot the API seeds the default rules and, if the analysis collection is empty, one demo run.
+- `web` is the instrument panel: a Capture page for uploads and the demo, a History page for saved runs, a run detail view, and a How it works page.
+- `api` is the analysis service: PCAP decoding, application identification, flow aggregation, rule application, durable jobs, and MongoDB persistence.
+
+This is a MERN rebuild of an earlier C++ DPI engine; the original C++ implementation and sample captures remain in `engine/`.
 
 | Capture lab | Analysis |
 |---|---|
 | ![PacketAnalyzer capture lab](docs/home.png) | ![PacketAnalyzer analysis](docs/analysis.png) |
 
-## The signature idea
+## Why this is hard
 
-Deep packet inspection usually happens inside an appliance or a kernel path, where the decisions are hard to see. Here the chain is exposed at every step: read the PCAP records, decode the link and network headers, pull names out of the payload, classify the domain, aggregate packets into flows, apply the current rules, and persist the result.
+A PCAP is not a document. It is a sequence of link-layer frames, network headers, transport headers, and opaque payloads. The interesting work is deciding what is visible without reassembly, how to classify applications when only a handshake or a DNS query is present, how to keep a large parse off the request path, and how to make an old verdict reproducible after the rules change.
 
-The stored rule snapshot is the part that makes the lab useful. Every analysis keeps the rule set that was active when it ran: blocked apps, domain substrings, and IPs. Changing the rules later changes the next analysis, not the history, so an old run still explains the verdict it was given.
+PacketAnalyzer does four things beyond a basic parser:
+
+1. **Streams the upload to disk** and parses it in a worker thread, so a large capture does not block the API event loop.
+2. **Tracks the parse as a durable job** with progress, attempts, errors, and resume-on-boot.
+3. **Deduplicates by content and rules**, not by filename.
+4. **Stores the rule snapshot** with every analysis, so history explains itself.
 
 ## What works
 
@@ -34,165 +44,266 @@ The stored rule snapshot is the part that makes the lab useful. Every analysis k
 - **Application identification.** TLS ClientHello SNI, DNS query names, and HTTP Host headers are matched against an 18-app catalogue.
 - **Flow aggregation.** Five-tuple flows track packets, bytes, app, domain, first/last timestamp, and blocked state.
 - **Blocking rules.** Toggle blocked apps and add blocked domain substrings. The API schema also accepts blocked source IPs. Rules apply to the next capture, and the active set is stored with each run.
+- **Streaming upload path.** Multer writes the capture to a temp file; the API validates the PCAP magic before creating a job.
+- **Worker-thread analysis.** Parsing runs off the event loop with progress messages every 5,000 packets.
+- **Durable jobs.** `POST /api/analyze` returns `202` with a job id; the client polls `GET /api/jobs/:id`. Queued and processing jobs are requeued on boot when the temp file still exists.
+- **Content-addressed dedupe.** The same file under the same rules returns the existing run with `reused: true`.
 - **Run history.** MongoDB stores summaries, flows, domains, and packet traces. Old runs keep the rules they were analyzed with.
+- **Operational surface.** `/api/health`, `/api/health/ready`, `/api/metrics`, OpenAPI 3.1, request ids, and one structured log line per request.
 - **Demo capture.** The API generates a valid synthetic PCAP with 22 packets across known apps, DNS queries, and an HTTP request.
-- **Upload path.** Classic `.pcap` files up to the configured limit are accepted and parsed in memory.
-- **API contract.** The service publishes an OpenAPI 3.1 document, returns an `x-request-id` on every response, and writes one structured JSON log line per request.
 
-## Tech stack in detail
+## The signature idea
 
-| Layer | Technology | What it does here |
-|---|---|---|
-| Frontend | React 18, Vite 5, React Router 6 | Capture, history, run detail, and method screens |
-| UI | Custom CSS, lucide-react | Lab layout, tables, controls, and icons |
-| API | Express 4 | REST surface under `/api`, JSON errors, CORS, and Helmet headers |
-| PCAP parser | Custom Node.js parser | Endianness, timestamps, link types, IPv4, TCP/UDP, SNI, DNS, and Host extraction |
-| Classification | 18-app domain catalogue | Maps observed domains to application names |
-| Flows and rules | Five-tuple aggregation and a rule engine | Packet/byte counts, blocked state, and snapshots |
-| Persistence | MongoDB, Mongoose 8 | Analyses, rule documents, and history indexes |
-| Validation and limits | Zod 4, express-rate-limit | Request schemas, upload cap, API/write/analyze limits, and the operator gate |
-| Observability | Custom request context | Request IDs, structured JSON logs, and status-aware levels |
-| Testing and delivery | Vitest, Supertest, mongodb-memory-server, Render, Vercel, GitHub Actions | Parser/API tests and the deployed split |
+DPI usually lives in an appliance or a kernel path, where the decisions are hard to see. Here the chain is exposed at every step:
+
+```
+PCAP bytes
+  -> link layer (Ethernet / VLAN / raw IP / SLL)
+  -> IPv4
+  -> TCP or UDP
+  -> TLS SNI / DNS QNAME / HTTP Host
+  -> app catalogue
+  -> five-tuple flow
+  -> rule snapshot
+  -> blocked verdict
+```
+
+The stored rule snapshot is what makes the lab useful. Every analysis keeps the blocked apps, domain substrings, and IPs that were active when it ran. Changing the rules later changes the next analysis, not the history. An old run still explains the verdict it was given.
 
 ## Architecture
 
-An upload reaches Express through multer's memory storage. `parsePcap` reads the capture record by record, decodes the link type, walks IPv4 and TCP/UDP headers, extracts names from payloads, classifies the domains, and builds the flow list under the current rules. `analysis.js` stores the parsed result and its rule snapshot in MongoDB. The React app reads summaries from `/api/runs` and the full flow list and trace from `/api/runs/:id`.
-
-```text
-.pcap upload / synthetic demo
-            |
-            v
-    PCAP record reader
-    endianness, timestamps, link type
-            |
-            v
-    Ethernet + VLAN / raw IPv4 / Linux cooked
-            |
-            v
-    IPv4 + TCP/UDP
-            |
-            +--> TLS SNI / DNS / HTTP Host
-            |             |
-            |             v
-            |     18-app classifier
-            v
-    five-tuple flow aggregation
-            |
-            v
-    current blocking rules
-            |
-            v
-    analysis document + rule snapshot
-            |
-            v
-    MongoDB --> /api/runs --> React lab
+```
+React lab (Vercel)
+   │ POST /api/analyze            multipart capture
+   │ GET  /api/jobs/:id           progress / status
+   │ GET  /api/runs, /api/runs/:id
+   ▼
+Express API (Render)
+   ├─ multer diskStorage      stream to OS temp file
+   ├─ magic check             read 4 bytes, reject non-PCAP
+   ├─ SHA-256 file hash       content address
+   ├─ dedupe lookup           fileHash + rulesHash + parserVersion
+   ├─ AnalysisJob             durable queued row
+   ▼
+In-process queue (ANALYZE_CONCURRENCY)
+   │  Worker thread
+   │    read file -> parsePcap -> progress -> result
+   ▼
+Analysis document (MongoDB)
+   ├─ summary, apps, domains, flows (max 500), trace (max 120)
+   ├─ parseMs, fileSize, linkType, rule snapshot
+   └─ jobId, fileHash, rulesHash, parserVersion
 ```
 
-```text
-web/                         React + Vite lab
-  src/
-    pages/                   Dashboard.jsx, History.jsx, RunDetail.jsx, HowItWorks.jsx
-    components/              UploadPanel, RulesPanel, FlowTable, AnalysisView
-    useLab.js                API state and actions
-    api.js                   Fetch wrapper with retries and the demo operator header
+### Data model
 
-api/                         Express + MongoDB API
-  src/
-    pcap.js                  PCAP, Ethernet/VLAN, IPv4, TCP/UDP, SNI, DNS, HTTP
-    sample.js                Synthetic 22-packet demo capture
-    analysis.js              Parse, persist, list, load, delete
-    rules.js                 Blocking rules
-    models.js                Analysis and Rule schemas
-    routes.js                REST surface
-    app.js                   Middleware, CORS, errors
-    security.js              Rate limits and operator gate
-    openapi.js               OpenAPI 3.1 contract
-  test/                      Parser and API tests
+| Collection | Purpose | Indexes |
+|---|---|---|
+| `analyses` | Parsed capture, flows, apps, domains, trace, rule snapshot | `createdAt` desc; partial unique `(fileHash, rulesHash, parserVersion)` |
+| `analysisjobs` | Upload lifecycle, progress, error, run id, timings | `status + createdAt`, `fileHash`, `createdAt` |
+| `rules` | Default rule set | `key` unique |
 
-engine/                      Original C++ DPI engine and sample captures
-docs/                        Screenshots
+The unique analysis index only applies to rows with a string `fileHash`, so demo and legacy rows do not collide.
+
+## Measured evidence
+
+### Parser benchmark
+
+`api/scripts/benchmark.js`, 20,003-packet synthetic capture (2.71 MiB), best of three parses:
+
+| Metric | Result |
+|---|---:|
+| Best parse | **863.02 ms** |
+| Mean parse | **948.99 ms** |
+| Throughput | **23,178 packets/s** |
+| Throughput | **3.14 MB/s** |
+| Heap after three rounds | 47.2 MB |
+| Parsed | 20,003 / 20,003 packets |
+
+The parser is CPU-bound and single-threaded. The worker moves that cost off the API event loop; it does not make one capture parse faster. Setup and caveats are in [`docs/performance.md`](docs/performance.md).
+
+### Job and dedupe evidence
+
+- The API test uploads a real PCAP, polls the job to `ready`, reads the stored run, then re-uploads the same bytes and receives the existing run with `reused: true`.
+- Worker progress is persisted every 5,000 packets.
+- A non-PCAP upload is rejected before a job is created.
+- Resume logic requeues queued/processing jobs; a missing temp file becomes a visible failure, not a hung request.
+- Playwright uploads the fixture, watches the job, sees the 22-packet analysis, and opens History.
+
+## API
+
+All routes are under `/api`. Rule changes and deletion require `x-demo-admin-token`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Liveness and database state. |
+| `GET` | `/api/health/ready` | Mongo ping plus queue depth. |
+| `GET` | `/api/metrics` | Job counts, queue depth, parser p50/p95, run totals. |
+| `GET` | `/api/openapi.json` | OpenAPI 3.1 contract. |
+| `GET` | `/api/apps` | App catalogue. |
+| `GET` | `/api/rules` | Current rules. |
+| `PUT` | `/api/rules` | Replace the rule set. |
+| `POST` | `/api/analyze` | Upload a PCAP and create a job (`202`). |
+| `GET` | `/api/jobs/:id` | Job status, progress, error, run id. |
+| `POST` | `/api/analyze/demo` | Analyze the synthetic capture synchronously (`201`). |
+| `GET` | `/api/runs` | Recent run summaries. |
+| `GET` | `/api/runs/:id` | Full run with flows and trace. |
+| `DELETE` | `/api/runs/:id` | Delete a run. |
+
+`POST /api/analyze` accepts one multipart field named `file`. A duplicate capture under the same rules returns `200 { reused: true, run }` instead of creating a job.
+
+## Parser scope
+
+Supported:
+
+- classic PCAP, little and big endian, microsecond and nanosecond magic;
+- Ethernet with one VLAN tag, raw IPv4 link types, Linux cooked capture offset;
+- IPv4, TCP, UDP;
+- TLS ClientHello SNI, DNS query names, HTTP Host headers;
+- 18-app catalogue with exact-label and domain-suffix classification.
+
+Not supported:
+
+- pcapng;
+- IPv6;
+- IP fragmentation and TCP reassembly across packets;
+- TLS decryption;
+- payload storage;
+- arbitrary application protocols.
+
+An SNI or Host header is only visible when it appears in a single packet. A capture with no visible names will show `Unknown` apps even if the traffic is identifiable by other means.
+
+## Tech stack
+
+| Layer | Technology | What it does here |
+|---|---|---|
+| Web | React 18, Vite 5, React Router 6, Lucide | Capture lab, job progress, history, run detail |
+| API | Node.js 22, Express 4 | REST service, upload handling, errors, CORS |
+| Parsing | Custom Node parser | Link/IP/TCP/UDP decode, SNI, DNS, HTTP Host, flow aggregation |
+| Jobs | `worker_threads`, in-process queue | Off-loop parsing, progress, timeout, resume |
+| Data | MongoDB, Mongoose 8 | Analyses, jobs, rules |
+| Uploads | Multer disk storage | Stream to temp file, size cap |
+| Validation | Zod 4 | Rule payload schema |
+| Security | Helmet, `express-rate-limit`, operator token | Headers, limits, writes |
+| Observability | Custom request context | Request ids, JSON logs, readiness, metrics |
+| Tests | Vitest 2, Supertest, `mongodb-memory-server` | 9 API/parser tests with a real worker |
+| Browser test | Playwright | Upload → job → analysis → history |
+| Deployment | Render, Vercel, Docker, GitHub Actions | API, static frontend, image, CI |
+
+## Repository layout
+
+```
+web/
+  src/
+    pages/          Dashboard, History, RunDetail, HowItWorks
+    components/     UploadPanel, RulesPanel, AnalysisView, FlowTable
+    api.js          API calls and retry handling
+    useLab.js       state, job polling, actions
+  e2e/              Playwright upload flow
+  playwright.config.js
+api/
+  src/
+    app.js          Express app and middleware
+    routes.js       REST surface
+    pcap.js         PCAP parser and app catalogue
+    job.service.js  temp files, hashing, queue, worker lifecycle
+    analysis.js     demo/synchronous persistence
+    models.js       Analysis, AnalysisJob, Rule
+    workers/        parse worker
+  test/             parser and API tests
+  scripts/          benchmark, e2e server
+  Dockerfile
+engine/             original C++ DPI engine
+docs/               architecture, runbook, performance, 3 ADRs
 ```
 
 ## Run it locally
 
-Prerequisites: Node 20 or 22 and npm, plus a MongoDB instance or an Atlas connection string. CI and the `Dockerfile` use Node 20; `.nvmrc` and the Render config use Node 22.
+### Prerequisites
+
+- Node.js 22 (see `.nvmrc`)
+- MongoDB running locally, or an Atlas URI
+- Docker, only if you want to build the API image
+
+### Install
 
 ```bash
 npm run install:all
-
-# Create api/.env from api/.env.example, then review the connection settings.
-
-# API on http://localhost:4200
-npm run dev:api
-
-# Web on http://localhost:5176, proxying /api to port 4200
-npm run dev:web
 ```
 
-Create `api/.env` from `api/.env.example`. The web app reads its optional settings from `web/.env`; without `VITE_API_URL`, Vite proxies `/api` to the local API.
+### Environment
+
+```bash
+cp api/.env.example api/.env
+cp web/.env.example web/.env
+```
 
 | Name | Required | Purpose |
 |---|---|---|
-| `MONGODB_URI` | No | MongoDB connection string. Development falls back to a local database; set this to Atlas in production. |
-| `PORT` | No | API port. Defaults to `4200`. |
-| `CORS_ORIGIN` | No | Comma-separated allowed origins. An empty value allows all origins. |
-| `MAX_UPLOAD_BYTES` | No | Upload cap in bytes. Defaults to 8 MB. |
-| `ADMIN_TOKEN` | No | Overrides the demo token used for rule changes and run deletion; set it in production. |
-| `NODE_ENV` | No | Runtime mode used by the server. |
-| `VITE_API_URL` | No | Web API base URL. Empty uses the Vite proxy or same-origin `/api`. |
-| `VITE_DEMO_ADMIN_TOKEN` | No | Token the web app sends for writes. It must match `ADMIN_TOKEN`. |
+| `MONGODB_URI` | Yes, or local default | MongoDB connection string. |
+| `PORT` | No | API port, default `4200`. |
+| `CORS_ORIGIN` | No | Comma-separated browser origins. |
+| `MAX_UPLOAD_BYTES` | No | Upload cap, default `8388608`. |
+| `ANALYZE_CONCURRENCY` | No | Worker slots, default `1`. |
+| `ANALYZE_TIMEOUT_MS` | No | Per-job timeout, default `120000`. |
+| `ADMIN_TOKEN` | No | Operator token for rules and deletion. |
+| `VITE_API_URL` | Web | Optional API origin; unset uses the Vite proxy. |
+| `VITE_DEMO_ADMIN_TOKEN` | Web | Operator token the UI sends. |
 
-**Demo access:** there is no login. Open the Capture page and press **Analyze demo capture**, or open the History page for a saved run. Rule changes and deletion use the demo operator gate, not a user account.
+### Run
 
-## API
+```bash
+npm run dev:api
+npm run dev:web
+```
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | Health check with MongoDB readiness |
-| `GET` | `/api/openapi.json` | OpenAPI 3.1 contract |
-| `GET` | `/api/apps` | Classifier catalogue |
-| `GET` | `/api/rules` | Current blocking rules and the app catalogue |
-| `PUT` | `/api/rules` | Update blocking rules (operator token) |
-| `POST` | `/api/analyze` | Upload and parse a PCAP as `multipart/form-data` |
-| `POST` | `/api/analyze/demo` | Parse the generated demo capture |
-| `GET` | `/api/runs` | Saved analysis history |
-| `GET` | `/api/runs/:id` | One full analysis with flows and trace |
-| `DELETE` | `/api/runs/:id` | Remove a saved analysis (operator token) |
+| App | URL |
+|---|---|
+| Capture lab | http://localhost:5176 |
+| API | http://localhost:4200 |
 
-The operator gate uses the `x-demo-admin-token` header. It is a demo control, not production authentication. The API also rate-limits the general API, upload/demo analysis, and write endpoints.
+The API seeds default rules and one demo run when the analysis collection is empty.
 
 ## Tests
 
 ```bash
-npm test
+cd api
+npm test          # 9 tests, in-memory MongoDB, real worker
+npm run bench     # parser benchmark
+
+cd ../web
+npm run build
+npm run test:e2e  # Playwright upload + history
 ```
 
-The root command runs the API suite through Vitest: five API tests and two parser tests. Together they cover the parser, demo capture, SNI classification, flow counts, stored history, MongoDB readiness, operator-token gating, schema validation, invalid uploads, and deletion. API tests use `mongodb-memory-server`, so they do not need a local MongoDB.
+The API suite covers health/readiness, demo analysis, rule changes, job upload, worker parse, content dedupe, metrics, non-PCAP rejection, operator gating, and deletion. The benchmark fails if the parsed packet count is wrong. CI runs the tests, a smaller benchmark smoke, Playwright, the web build, and a Docker build.
 
 ## Deployment
 
-- **Frontend:** Vercel serves the Vite build from `web/`. `web/vercel.json` rewrites `/api/*` to the Render API and falls back to `index.html` for client-side routes.
-- **API:** Render deploys the `api/` service from `render.yaml` on Node 22, region Singapore, free plan. The health check is `/api/health`, the build is `npm install --omit=dev`, and the start command is `npm start`. The deployed health endpoint is https://packet-analyzer-api-ud0m.onrender.com/api/health.
-- **Database:** MongoDB Atlas in the live deployment. Set `MONGODB_URI` and `CORS_ORIGIN` in Render; `MAX_UPLOAD_BYTES` is fixed at 8 MB in the blueprint.
-- **Container:** `api/Dockerfile` is a Node 20 Alpine image that exposes port 4200 and runs `node src/index.js`.
-- **CI:** GitHub Actions runs API tests and the web build on pushes to `main` or `master` and on pull requests, using Node 20.
+- **Frontend:** Vercel static deployment. `web/vercel.json` rewrites `/api/:path*` to the Render API and sends other paths to `index.html`.
+- **API:** Render web service from `api/`, with `/api/health/ready` as the health check.
+- **Database:** MongoDB Atlas, database `packetanalyzer`.
+- **Container:** `api/Dockerfile` builds a Node 22 Alpine image and exposes port 4200.
+- **CI:** GitHub Actions runs API tests, benchmark smoke, Playwright, web build, and Docker build.
+
+Render's free instance has an ephemeral disk. A deploy or restart can lose a temp file a queued job still references; the job is marked failed on resume instead of hanging. A production deployment needs shared object storage and a durable queue.
 
 ## Limits and notes
 
-- Classic PCAP only. pcapng is not supported; convert with `editcap -F pcap` first.
-- No TCP reassembly. A TLS ClientHello split across segments may not produce SNI.
-- No IPv6, QUIC, or Encrypted ClientHello (ECH) inspection.
-- Checksums are not validated; the parser trusts the capture bytes.
-- The built-in demo capture is synthetic and labelled `source: demo`.
-- Payloads are not stored. The database keeps flow summaries and a short packet trace.
-- The operator gate is a demo control, not an authentication system.
-- The free Render API can cold-start after inactivity, so the first request may be slow.
-- Uploads are capped and parsed in memory; this is a lab, not a packet sensor.
+- Classic PCAP only; no pcapng.
+- IPv4 only; no IPv6, fragmentation, or TCP reassembly.
+- TLS is not decrypted. Only the ClientHello SNI is visible.
+- The parser stores summaries, not raw payloads.
+- The queue and temp files are process-local; multi-instance analysis is not implemented.
+- `ANALYZE_CONCURRENCY=1` is deliberate on small instances: parsing is CPU-heavy and parallel workers compete for one core.
+- Persisted flows are capped at 500 and trace packets at 120; counts still reflect the whole capture.
+- The demo capture is synthetic and clearly labelled; it is not live traffic.
+- The Render free plan can cold-start after inactivity.
 
 ## Credits and my contribution
 
-- Original C++ DPI engine: `perryvegehan`, preserved in `engine/` for reference.
-- The MERN rebuild, PCAP parser, classifier, REST API, React lab, tests, Dockerfile, and deployment are the work presented in this repository.
+- Original C++ DPI engine and sample captures: preserved in `engine/` for comparison.
+- The MERN rebuild, parser, worker-thread job pipeline, content dedupe, rule snapshots, React lab, tests, benchmark, Dockerfile, and deployment are the work presented in this repository.
 
 ## License
 

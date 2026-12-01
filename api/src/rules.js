@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Rule } from './models.js';
 
 export const DEFAULT_RULES = {
@@ -18,6 +19,15 @@ export async function seedRules() {
 export async function getRules() {
   const rules = await Rule.findOne({ key: 'default' }).lean();
   return rules || { key: 'default', ...DEFAULT_RULES };
+}
+
+export function rulesHash(rules = {}) {
+  const normalized = {
+    blockedApps: [...(rules.blockedApps || [])].map((item) => item.toLowerCase()).sort(),
+    blockedDomains: [...(rules.blockedDomains || [])].map((item) => item.toLowerCase()).sort(),
+    blockedIps: [...(rules.blockedIps || [])].map((item) => item.trim()).sort()
+  };
+  return crypto.createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
 }
 
 export async function updateRules(payload = {}) {

@@ -2382,3 +2382,45 @@ html[data-theme="light"] body {
 html[data-theme="light"] ::selection {
   background: rgba(0, 124, 150, 0.2);
 }
+
+.job-progress {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.job-progress-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.job-progress-track {
+  height: 4px;
+  margin-top: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.job-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lime);
+  transition: width 240ms ease;
+}
+
+.job-progress-foot {
+  margin-top: 7px;
+  color: var(--faint, #607477);
+  font-family: var(--mono);
+  font-size: 9px;
+}

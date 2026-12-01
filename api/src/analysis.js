@@ -1,6 +1,7 @@
-import { Analysis } from './models.js';
+import { performance } from 'node:perf_hooks';
+import { Analysis, PARSER_VERSION } from './models.js';
 import { parsePcap } from './pcap.js';
-import { getRules } from './rules.js';
+import { getRules, rulesHash } from './rules.js';
 import { buildDemoPcap } from './sample.js';
 
 const serialize = (doc) => {
@@ -9,12 +10,19 @@ const serialize = (doc) => {
   return { id: String(_id), ...rest };
 };
 
-export async function analyzeBuffer(buffer, { filename, source = 'upload' }) {
+export async function analyzeBuffer(buffer, { filename, source = 'upload', fileHash = null, jobId = null }) {
   const rules = await getRules();
+  const started = performance.now();
   const parsed = parsePcap(buffer, { filename, rules });
+  const parseMs = Math.round(performance.now() - started);
   const doc = await Analysis.create({
     ...parsed,
-    source
+    source,
+    fileHash,
+    rulesHash: rulesHash(rules),
+    parserVersion: PARSER_VERSION,
+    parseMs,
+    jobId
   });
   return serialize(doc);
 }

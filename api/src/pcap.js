@@ -178,7 +178,7 @@ function detectLinkType(packet, linkType) {
   return null;
 }
 
-export function parsePcap(buffer, { filename = 'capture.pcap', rules = {} } = {}) {
+export function parsePcap(buffer, { filename = 'capture.pcap', rules = {}, onProgress } = {}) {
   if (!buffer || buffer.length < 24) throw new Error('File is too small to be a PCAP capture');
 
   const magic = buffer.readUInt32LE(0);
@@ -196,7 +196,6 @@ export function parsePcap(buffer, { filename = 'capture.pcap', rules = {} } = {}
     throw new Error('Unsupported file. Upload a classic PCAP capture (not pcapng).');
   }
 
-  const u16 = (offset) => (littleEndian ? buffer.readUInt16BE(offset) : buffer.readUInt16BE(offset));
   const u32 = (offset) => (littleEndian ? buffer.readUInt32LE(offset) : buffer.readUInt32BE(offset));
   const linkType = u32(20);
   const blockedApps = new Set((rules.blockedApps || []).map((app) => app.toLowerCase()));
@@ -227,6 +226,10 @@ export function parsePcap(buffer, { filename = 'capture.pcap', rules = {} } = {}
     const packet = buffer.subarray(offset, offset + inclLength);
     offset += inclLength;
     packetCount += 1;
+
+    if (onProgress && packetCount % 5000 === 0) {
+      onProgress({ packetCount, offset, totalBytes: buffer.length });
+    }
 
     const timestamp = seconds * 1000 + (nanoseconds ? fraction / 1_000_000 : fraction / 1_000);
     if (firstTimestamp === null) firstTimestamp = timestamp;
@@ -328,6 +331,10 @@ export function parsePcap(buffer, { filename = 'capture.pcap', rules = {} } = {}
     entry.bytes += flow.bytes;
     if (flow.blocked) entry.blockedFlows += 1;
     appMap.set(flow.app, entry);
+  }
+
+  if (onProgress) {
+    onProgress({ packetCount, offset: buffer.length, totalBytes: buffer.length });
   }
 
   const sortedFlows = Array.from(flows.values()).sort((a, b) => b.bytes - a.bytes);

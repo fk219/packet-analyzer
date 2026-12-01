@@ -42,6 +42,8 @@ export const api = {
     request('/api/rules', { method: 'PUT', body: JSON.stringify(rules) }),
   runs: (limit = 20) => request(`/api/runs?limit=${limit}`),
   run: (id) => request(`/api/runs/${id}`),
+  job: (id) => request(`/api/jobs/${id}`),
+  metrics: () => request('/api/metrics'),
   deleteRun: (id) => request(`/api/runs/${id}`, { method: 'DELETE' }),
   analyze: (file) => {
     const form = new FormData();
