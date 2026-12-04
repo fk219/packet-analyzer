@@ -10,7 +10,6 @@ import { Analysis, AnalysisJob, PARSER_VERSION } from './models.js';
 import { getRules, rulesHash } from './rules.js';
 
 const TEMP_DIR = path.join(os.tmpdir(), 'packetanalyzer');
-const queue = [];
 let active = 0;
 let indexesReady = null;
 
@@ -94,34 +93,53 @@ export async function createJob({ filePath, filename, fileSize }) {
     status: 'queued'
   });
 
-  enqueue(job._id.toString());
+  pump();
   return { reused: false, job: serializeJob(job) };
 }
 
-function enqueue(jobId) {
-  queue.push(jobId);
-  pump();
+/**
+ * Claim exactly one queued job with an atomic MongoDB update. Multiple API
+ * instances can run this safely; only one receives the transition to
+ * `processing`.
+ */
+export async function claimNextJob() {
+  return AnalysisJob.findOneAndUpdate(
+    { status: 'queued' },
+    {
+      $set: { status: 'processing', startedAt: new Date(), progress: 0 },
+      $inc: { attempts: 1 }
+    },
+    { new: true, sort: { createdAt: 1 } }
+  );
 }
 
 function pump() {
-  while (active < Math.max(1, config.analyzeConcurrency) && queue.length > 0) {
-    const jobId = queue.shift();
+  while (active < Math.max(1, config.analyzeConcurrency)) {
     active += 1;
-    void runJob(jobId).finally(() => {
-      active -= 1;
-      pump();
-    });
+    void processNextJob()
+      .then((worked) => {
+        active -= 1;
+        if (worked) pump();
+      })
+      .catch(() => {
+        active -= 1;
+      });
   }
 }
 
-async function runJob(jobId) {
-  const job = await AnalysisJob.findById(jobId);
+async function processNextJob() {
+  const claimed = await claimNextJob();
+  if (!claimed) return false;
+  await runJob(claimed._id.toString(), claimed);
+  return true;
+}
+
+async function runJob(jobId, claimedJob = null) {
+  const job = claimedJob ?? (await AnalysisJob.findById(jobId));
   if (!job) return;
 
-  const startedAt = Date.now();
+  const startedAt = job.startedAt?.getTime?.() ?? Date.now();
   job.status = 'processing';
-  job.attempts += 1;
-  job.startedAt = new Date();
   job.progress = 0;
   await job.save();
 
@@ -261,9 +279,9 @@ export async function resumeQueuedJobs() {
       job.progress = 0;
       await job.save();
     }
-    enqueue(job._id.toString());
     resumed += 1;
   }
+  if (resumed) pump();
   return resumed;
 }
 
@@ -303,7 +321,7 @@ export async function getJobMetrics() {
       ready: counts.ready || 0,
       failed: counts.failed || 0,
       active,
-      queueDepth: queue.length
+      queueDepth: counts.queued || 0
     },
     parseLatencyMs: {
       samples: sorted.length,

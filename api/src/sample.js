@@ -147,15 +147,17 @@ function buildDnsQuery(host, id) {
   return Buffer.concat([header, name, question]);
 }
 
-export function buildDemoPcap(hosts = DEFAULT_HOSTS) {
+export function buildDemoPcap(hosts = DEFAULT_HOSTS, options = {}) {
   const frames = [];
   const baseTime = Math.floor(Date.now() / 1000) - 60;
+  const portCount = Math.max(1, Number(options.portCount) || hosts.length || 1);
 
   hosts.forEach((host, index) => {
     const srcIp = Buffer.from([10, 0, 0, 10 + (index % 40)]);
     const dstIp = Buffer.from([93, 184, 216, 34]);
     const payload = buildTlsClientHello(host);
-    frames.push({ data: ethernet(buildTcp(srcIp, dstIp, 40000 + index, 443, payload, index + 1)), index });
+    const sourcePort = 40000 + (index % portCount);
+    frames.push({ data: ethernet(buildTcp(srcIp, dstIp, sourcePort, 443, payload, index + 1)), index });
   });
 
   frames.push({
@@ -208,8 +210,9 @@ export function buildDemoPcap(hosts = DEFAULT_HOSTS) {
 
   const records = frames.map(({ data, index }) => {
     const record = Buffer.alloc(16);
-    record.writeUInt32LE(baseTime + index, 0);
-    record.writeUInt32LE(index * 120000, 4);
+    const micros = (index * 120000) % 1_000_000;
+    record.writeUInt32LE(baseTime + Math.floor((index * 120000) / 1_000_000), 0);
+    record.writeUInt32LE(micros, 4);
     record.writeUInt32LE(data.length, 8);
     record.writeUInt32LE(data.length, 12);
     return Buffer.concat([record, data]);

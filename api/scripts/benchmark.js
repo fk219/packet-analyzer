@@ -4,6 +4,7 @@ import { buildDemoPcap } from '../src/sample.js';
 
 const packets = Math.max(1000, Number(process.env.BENCH_PACKETS || 20000));
 const rounds = Math.max(1, Number(process.env.BENCH_ROUNDS || 3));
+const portCount = Math.max(1, Number(process.env.BENCH_FLOWS || packets));
 const hosts = Array.from({ length: packets }, (_, index) => {
   const catalog = [
     'youtube.com',
@@ -18,7 +19,7 @@ const hosts = Array.from({ length: packets }, (_, index) => {
   return catalog[index % catalog.length];
 });
 
-const capture = buildDemoPcap(hosts);
+const capture = buildDemoPcap(hosts, { portCount });
 const rules = { blockedApps: ['TikTok'], blockedDomains: ['example.com'], blockedIps: [] };
 const latencies = [];
 let parsed;
@@ -38,6 +39,8 @@ console.log(
     {
       packetsPerCapture: parsed.packetCount,
       captureBytes: capture.length,
+      captureMb: Number((capture.length / 1024 / 1024).toFixed(2)),
+      uniqueFlowsRequested: portCount,
       rounds,
       flows: parsed.flowCount,
       apps: parsed.appCount,

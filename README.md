@@ -85,7 +85,7 @@ Express API (Render)
    ├─ dedupe lookup           fileHash + rulesHash + parserVersion
    ├─ AnalysisJob             durable queued row
    ▼
-In-process queue (ANALYZE_CONCURRENCY)
+Mongo-backed claim queue (ANALYZE_CONCURRENCY)
    │  Worker thread
    │    read file -> parsePcap -> progress -> result
    ▼
@@ -122,8 +122,15 @@ The unique analysis index only applies to rows with a string `fileHash`, so demo
 
 The parser is CPU-bound and single-threaded. The worker moves that cost off the API event loop; it does not make one capture parse faster. Setup and caveats are in [`docs/performance.md`](docs/performance.md).
 
+### 100 MB capture
+
+`BENCH_PACKETS=740000 BENCH_FLOWS=512 BENCH_ROUNDS=1 node --max-old-space-size=4096 scripts/benchmark.js` produced a **100.21 MiB** capture with 740,003 packets and 2,563 flows. One parse took **2,075.35 ms**, or **356,568 packets/s** and **48.29 MB/s**, with 17.7 MB heap after the run.
+
+The flow count is realistic because the synthetic packets reuse 512 source ports instead of opening a unique connection per packet. The full setup is in [`docs/performance.md`](docs/performance.md).
+
 ### Job and dedupe evidence
 
+- Jobs are claimed with an atomic MongoDB `findOneAndUpdate`, so two API instances cannot process the same queued job. A test asserts two concurrent claims return two different jobs.
 - The API test uploads a real PCAP, polls the job to `ready`, reads the stored run, then re-uploads the same bytes and receives the existing run with `reused: true`.
 - Worker progress is persisted every 5,000 packets.
 - A non-PCAP upload is rejected before a job is created.
@@ -180,7 +187,7 @@ An SNI or Host header is only visible when it appears in a single packet. A capt
 | Web | React 18, Vite 5, React Router 6, Lucide | Capture lab, job progress, history, run detail |
 | API | Node.js 22, Express 4 | REST service, upload handling, errors, CORS |
 | Parsing | Custom Node parser | Link/IP/TCP/UDP decode, SNI, DNS, HTTP Host, flow aggregation |
-| Jobs | `worker_threads`, in-process queue | Off-loop parsing, progress, timeout, resume |
+| Jobs | `worker_threads`, Mongo-backed atomic claim | Off-loop parsing, progress, timeout, resume, multi-instance safety |
 | Data | MongoDB, Mongoose 8 | Analyses, jobs, rules |
 | Uploads | Multer disk storage | Stream to temp file, size cap |
 | Validation | Zod 4 | Rule payload schema |
@@ -294,7 +301,7 @@ Render's free instance has an ephemeral disk. A deploy or restart can lose a tem
 - IPv4 only; no IPv6, fragmentation, or TCP reassembly.
 - TLS is not decrypted. Only the ClientHello SNI is visible.
 - The parser stores summaries, not raw payloads.
-- The queue and temp files are process-local; multi-instance analysis is not implemented.
+- The queue is MongoDB-backed and claimed atomically, so multiple API instances can share it. Temp files still live on the node that received the upload; a restart marks that job failed. Shared object storage is the next step for a fully stateless deployment.
 - `ANALYZE_CONCURRENCY=1` is deliberate on small instances: parsing is CPU-heavy and parallel workers compete for one core.
 - Persisted flows are capped at 500 and trace packets at 120; counts still reflect the whole capture.
 - The demo capture is synthetic and clearly labelled; it is not live traffic.

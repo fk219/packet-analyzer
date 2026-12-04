@@ -24,6 +24,26 @@ Measured on 30 November 2026 with `api/scripts/benchmark.js`.
 | Heap after three rounds | 47.2 MB |
 | Parsed packets | 20,003 / 20,003 |
 
+## 100 MB capture
+
+Run on 5 December 2026 with a 100.21 MiB synthetic capture:
+
+```bash
+BENCH_PACKETS=740000 BENCH_FLOWS=512 BENCH_ROUNDS=1 \
+  node --max-old-space-size=4096 scripts/benchmark.js
+```
+
+| Metric | Result |
+|---|---:|
+| Capture | **100.21 MiB**, 740,003 packets |
+| Flows | 2,563 |
+| Parse | **2,075.35 ms** |
+| Throughput | **356,568 packets/s** |
+| Throughput | **48.29 MB/s** |
+| Heap after run | 17.7 MB |
+
+`BENCH_FLOWS=512` makes the synthetic traffic reuse a bounded source-port set, which is closer to a real capture than one unique flow per packet. The 20,003-packet run above still uses one flow per packet and is retained as the worst-case flow-aggregation number.
+
 ## Interpretation
 
 - The parser is CPU-bound and single-threaded. The worker thread moves that cost off the API event loop; it does not make one capture parse faster.

@@ -1,4 +1,4 @@
-# PacketAnalyzer architecture
+﻿# PacketAnalyzer architecture
 
 ## Goal
 
@@ -8,26 +8,26 @@ Turn a classic PCAP capture into an explainable DPI record: decoded packets, app
 
 ```
 React lab (Vercel)
-   │ POST /api/analyze            multipart capture
-   │ GET  /api/jobs/:id           progress / status
-   │ GET  /api/runs, /api/runs/:id
-   ▼
+   â”‚ POST /api/analyze            multipart capture
+   â”‚ GET  /api/jobs/:id           progress / status
+   â”‚ GET  /api/runs, /api/runs/:id
+   â–¼
 Express API (Render)
-   │ helmet, CORS, 1 MB JSON cap, request id, rate limits
-   ├─ multer diskStorage      stream to OS temp file
-   ├─ magic check             read 4 bytes, reject non-PCAP early
-   ├─ SHA-256                 stream the file
-   ├─ dedupe lookup           fileHash + rulesHash + parserVersion
-   ├─ AnalysisJob             queued row
-   ▼
-In-process queue (ANALYZE_CONCURRENCY)
-   │  Worker thread
-   │    read file -> parsePcap -> progress messages -> result
-   ▼
+   â”‚ helmet, CORS, 1 MB JSON cap, request id, rate limits
+   â”œâ”€ multer diskStorage      stream to OS temp file
+   â”œâ”€ magic check             read 4 bytes, reject non-PCAP early
+   â”œâ”€ SHA-256                 stream the file
+   â”œâ”€ dedupe lookup           fileHash + rulesHash + parserVersion
+   â”œâ”€ AnalysisJob             queued row
+   â–¼
+Mongo-backed claim queue (ANALYZE_CONCURRENCY)
+   â”‚  Worker thread
+   â”‚    read file -> parsePcap -> progress messages -> result
+   â–¼
 Analysis document (MongoDB)
-   ├─ summary, apps, domains, flows (max 500), trace (max 120)
-   ├─ parseMs, fileSize, linkType, rule snapshot
-   └─ jobId, fileHash, rulesHash, parserVersion
+   â”œâ”€ summary, apps, domains, flows (max 500), trace (max 120)
+   â”œâ”€ parseMs, fileSize, linkType, rule snapshot
+   â””â”€ jobId, fileHash, rulesHash, parserVersion
 ```
 
 The demo path is synchronous because it parses a 22-packet synthetic capture. Uploads always go through the job queue and worker.
@@ -94,7 +94,7 @@ The active normalized rule set is stored with the analysis, so changing rules la
 
 ## Limits
 
-- The queue and temp files are process-local. A multi-instance deployment needs shared object storage and a durable queue.
+- The queue is MongoDB-backed and claimed atomically. Temp files remain local to the receiving node; shared object storage is the next step for stateless multi-instance analysis.
 - The API stores summaries, not raw payloads.
 - The parser is single-threaded per capture; concurrency is limited by `ANALYZE_CONCURRENCY`.
 - 500 flows and 120 trace packets are persisted per run; larger captures are truncated in the stored view, not in the counts.

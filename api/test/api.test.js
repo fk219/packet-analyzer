@@ -119,6 +119,29 @@ describe('Packet analyzer API', () => {
     expect(ready.body.jobs).toBeTruthy();
   });
 
+  it('claims a queued job atomically across workers', async () => {
+    const { claimNextJob } = await import('../src/job.service.js');
+    const common = {
+      fileHash: 'hash-test',
+      rulesHash: 'rules-test',
+      parserVersion: 1,
+      filename: 'capture.pcap',
+      filePath: '/tmp/does-not-exist.pcap',
+      fileSize: 64
+    };
+
+    await models.AnalysisJob.create([
+      { ...common, fileHash: 'hash-a' },
+      { ...common, fileHash: 'hash-b' }
+    ]);
+
+    const claims = await Promise.all([claimNextJob(), claimNextJob()]);
+    const ids = claims.filter(Boolean).map((job) => String(job._id));
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(await models.AnalysisJob.countDocuments({ status: 'processing' })).toBe(2);
+  });
+
   it('rejects a file that is not a PCAP', async () => {
     const response = await request(app)
       .post('/api/analyze')
