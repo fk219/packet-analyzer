@@ -8,7 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { config } from './config.js';
 import { Analysis, AnalysisJob, PARSER_VERSION } from './models.js';
 import { getRules, rulesHash } from './rules.js';
-import { deleteCapture, downloadCapture, putCapture } from './storage.js';
+import { deleteCapture, downloadCapture, putCapture, STORAGE_KIND } from './storage.js';
 
 const TEMP_DIR = path.join(os.tmpdir(), 'packetanalyzer');
 let active = 0;
@@ -345,6 +345,7 @@ export async function getJobMetrics() {
   const summary = totals[0] || { runs: 0, packets: 0, bytes: 0 };
 
   return {
+    storage: STORAGE_KIND,
     jobs: {
       queued: counts.queued || 0,
       processing: counts.processing || 0,
