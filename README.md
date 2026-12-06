@@ -33,7 +33,7 @@ A PCAP is not a document. It is a sequence of link-layer frames, network headers
 
 PacketAnalyzer does four things beyond a basic parser:
 
-1. **Streams the upload to disk** and parses it in a worker thread, so a large capture does not block the API event loop.
+1. **Stages the upload on disk and stores it in GridFS**, then parses it in a worker thread, so a large capture does not block the API event loop and a restart does not lose the bytes.
 2. **Tracks the parse as a durable job** with progress, attempts, errors, and resume-on-boot.
 3. **Deduplicates by content and rules**, not by filename.
 4. **Stores the rule snapshot** with every analysis, so history explains itself.
@@ -44,9 +44,9 @@ PacketAnalyzer does four things beyond a basic parser:
 - **Application identification.** TLS ClientHello SNI, DNS query names, and HTTP Host headers are matched against an 18-app catalogue.
 - **Flow aggregation.** Five-tuple flows track packets, bytes, app, domain, first/last timestamp, and blocked state.
 - **Blocking rules.** Toggle blocked apps and add blocked domain substrings. The API schema also accepts blocked source IPs. Rules apply to the next capture, and the active set is stored with each run.
-- **Streaming upload path.** Multer writes the capture to a temp file; the API validates the PCAP magic before creating a job.
+- **Streaming upload path.** Multer writes the capture to a temp file; the API validates the PCAP magic, hashes it, stores the bytes in GridFS, and deletes the staging file before creating a job.
 - **Worker-thread analysis.** Parsing runs off the event loop with progress messages every 5,000 packets.
-- **Durable jobs.** `POST /api/analyze` returns `202` with a job id; the client polls `GET /api/jobs/:id`. Queued and processing jobs are requeued on boot when the temp file still exists.
+- **Durable jobs.** `POST /api/analyze` returns `202` with a job id; the client polls `GET /api/jobs/:id`. Queued and processing jobs are requeued on boot and download their capture from GridFS, so an API restart does not strand the upload.
 - **Content-addressed dedupe.** The same file under the same rules returns the existing run with `reused: true`.
 - **Run history.** MongoDB stores summaries, flows, domains, and packet traces. Old runs keep the rules they were analyzed with.
 - **Operational surface.** `/api/health`, `/api/health/ready`, `/api/metrics`, OpenAPI 3.1, request ids, and one structured log line per request.
@@ -79,11 +79,12 @@ React lab (Vercel)
    │ GET  /api/runs, /api/runs/:id
    ▼
 Express API (Render)
-   ├─ multer diskStorage      stream to OS temp file
+   ├─ multer diskStorage      stage the upload in a temp file
    ├─ magic check             read 4 bytes, reject non-PCAP
    ├─ SHA-256 file hash       content address
+   ├─ GridFS                  durable capture object
    ├─ dedupe lookup           fileHash + rulesHash + parserVersion
-   ├─ AnalysisJob             durable queued row
+   ├─ AnalysisJob             durable queued row with storageId
    ▼
 Mongo-backed claim queue (ANALYZE_CONCURRENCY)
    │  Worker thread
@@ -100,7 +101,7 @@ Analysis document (MongoDB)
 | Collection | Purpose | Indexes |
 |---|---|---|
 | `analyses` | Parsed capture, flows, apps, domains, trace, rule snapshot | `createdAt` desc; partial unique `(fileHash, rulesHash, parserVersion)` |
-| `analysisjobs` | Upload lifecycle, progress, error, run id, timings | `status + createdAt`, `fileHash`, `createdAt` |
+| `analysisjobs` | Upload lifecycle, progress, error, run id, timings, GridFS capture id | `status + createdAt`, `fileHash`, `createdAt` |
 | `rules` | Default rule set | `key` unique |
 
 The unique analysis index only applies to rows with a string `fileHash`, so demo and legacy rows do not collide.
@@ -134,7 +135,7 @@ The flow count is realistic because the synthetic packets reuse 512 source ports
 - The API test uploads a real PCAP, polls the job to `ready`, reads the stored run, then re-uploads the same bytes and receives the existing run with `reused: true`.
 - Worker progress is persisted every 5,000 packets.
 - A non-PCAP upload is rejected before a job is created.
-- Resume logic requeues queued/processing jobs; a missing temp file becomes a visible failure, not a hung request.
+- Resume logic requeues queued/processing jobs and downloads the capture from GridFS; a missing object becomes a visible failure, not a hung request.
 - Playwright uploads the fixture, watches the job, sees the 22-packet analysis, and opens History.
 
 ## API
@@ -189,11 +190,11 @@ An SNI or Host header is only visible when it appears in a single packet. A capt
 | Parsing | Custom Node parser | Link/IP/TCP/UDP decode, SNI, DNS, HTTP Host, flow aggregation |
 | Jobs | `worker_threads`, Mongo-backed atomic claim | Off-loop parsing, progress, timeout, resume, multi-instance safety |
 | Data | MongoDB, Mongoose 8 | Analyses, jobs, rules |
-| Uploads | Multer disk storage | Stream to temp file, size cap |
+| Uploads | Multer staging + MongoDB GridFS | Stream to a temp file, validate, store durably, then let any worker download it |
 | Validation | Zod 4 | Rule payload schema |
 | Security | Helmet, `express-rate-limit`, operator token | Headers, limits, writes |
 | Observability | Custom request context | Request ids, JSON logs, readiness, metrics |
-| Tests | Vitest 2, Supertest, `mongodb-memory-server` | 9 API/parser tests with a real worker |
+| Tests | Vitest 2, Supertest, `mongodb-memory-server` | 10 API/parser tests with a real worker |
 | Browser test | Playwright | Upload → job → analysis → history |
 | Deployment | Render, Vercel, Docker, GitHub Actions | API, static frontend, image, CI |
 
@@ -213,7 +214,8 @@ api/
     app.js          Express app and middleware
     routes.js       REST surface
     pcap.js         PCAP parser and app catalogue
-    job.service.js  temp files, hashing, queue, worker lifecycle
+    job.service.js  temp files, GridFS staging, hashing, queue, worker lifecycle
+    storage.js      GridFS capture storage
     analysis.js     demo/synchronous persistence
     models.js       Analysis, AnalysisJob, Rule
     workers/        parse worker
@@ -221,7 +223,7 @@ api/
   scripts/          benchmark, e2e server
   Dockerfile
 engine/             original C++ DPI engine
-docs/               architecture, runbook, performance, 3 ADRs
+docs/               architecture, runbook, performance, 4 ADRs
 ```
 
 ## Run it locally
@@ -275,7 +277,7 @@ The API seeds default rules and one demo run when the analysis collection is emp
 
 ```bash
 cd api
-npm test          # 9 tests, in-memory MongoDB, real worker
+npm test          # 10 tests, in-memory MongoDB, real worker
 npm run bench     # parser benchmark
 
 cd ../web
@@ -293,7 +295,7 @@ The API suite covers health/readiness, demo analysis, rule changes, job upload, 
 - **Container:** `api/Dockerfile` builds a Node 22 Alpine image and exposes port 4200.
 - **CI:** GitHub Actions runs API tests, benchmark smoke, Playwright, web build, and Docker build.
 
-Render's free instance has an ephemeral disk. A deploy or restart can lose a temp file a queued job still references; the job is marked failed on resume instead of hanging. A production deployment needs shared object storage and a durable queue.
+Capture bytes are durable in GridFS, so a deploy or restart no longer strands a queued job. The Render disk is only staging. The Mongo-backed queue and GridFS still share one database, so very high upload volume should move capture objects to S3/R2 and keep only the job metadata in Mongo.
 
 ## Limits and notes
 
@@ -301,7 +303,7 @@ Render's free instance has an ephemeral disk. A deploy or restart can lose a tem
 - IPv4 only; no IPv6, fragmentation, or TCP reassembly.
 - TLS is not decrypted. Only the ClientHello SNI is visible.
 - The parser stores summaries, not raw payloads.
-- The queue is MongoDB-backed and claimed atomically, so multiple API instances can share it. Temp files still live on the node that received the upload; a restart marks that job failed. Shared object storage is the next step for a fully stateless deployment.
+- The queue is MongoDB-backed and claimed atomically, so multiple API instances can share it. Capture bytes live in GridFS, so a restarted or different instance can process a queued job. At the 8 MB cap this is a good fit; very large captures or high upload volume would be better served by S3/R2.
 - `ANALYZE_CONCURRENCY=1` is deliberate on small instances: parsing is CPU-heavy and parallel workers compete for one core.
 - Persisted flows are capped at 500 and trace packets at 120; counts still reflect the whole capture.
 - The demo capture is synthetic and clearly labelled; it is not live traffic.

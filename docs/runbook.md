@@ -85,7 +85,7 @@ The script builds a synthetic capture in memory and measures `parsePcap` only. I
 - Confirm `MONGODB_URI`, `CORS_ORIGIN`, and `MAX_UPLOAD_BYTES` on Render.
 - Check `/api/health/ready` returns 200 and a small queue.
 - Run the demo capture, then upload a small PCAP from the lab.
-- Render's free instance has an ephemeral disk. A deploy or restart can lose a temp file that a queued job still references; the job is marked failed on resume rather than hanging.
+- Capture bytes are staged on disk, then stored in MongoDB GridFS before a job is created. A deploy or restart no longer loses a queued upload; the next worker downloads the object.
 - The first request after idle can take about 50 seconds.
 
 ## Common failures
@@ -94,7 +94,7 @@ The script builds a synthetic capture in memory and measures `parsePcap` only. I
 |---|---|---|
 | `Unsupported file` | pcapng or a non-PCAP file | Convert to classic PCAP (`editcap -F pcap`). |
 | Job stuck queued | All worker slots busy | Check `/api/metrics` queue depth and `ANALYZE_CONCURRENCY`. |
-| Job failed with `Capture file is no longer available` | API restarted and the temp file was lost | Re-upload; a shared disk/object store is the production fix. |
+| Job failed with `Capture file is no longer available` | The legacy local temp file was lost, or the GridFS object is missing | Re-upload; new jobs use durable GridFS storage. |
 | Job failed with timeout | Capture too large or parser stuck | Raise `ANALYZE_TIMEOUT_MS` or split the capture; check the worker log. |
 | Upload 400 at the size cap | `MAX_UPLOAD_BYTES` | Raise the cap intentionally; memory and parse time scale with it. |
 | Duplicate upload returns the old run | Content + rules dedupe | Change the rules or the file to force a new analysis. |

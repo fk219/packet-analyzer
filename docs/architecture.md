@@ -37,7 +37,7 @@ The demo path is synchronous because it parses a 22-packet synthetic capture. Up
 | Collection | Purpose | Indexes |
 |---|---|---|
 | `analyses` | One parsed capture: summary, flows, apps, domains, trace, rule snapshot | `createdAt` desc; partial unique `(fileHash, rulesHash, parserVersion)` |
-| `analysisjobs` | Upload lifecycle, progress, error, run id, timings | `status + createdAt`, `fileHash`, `createdAt` |
+| `analysisjobs` | Upload lifecycle, progress, error, run id, timings, GridFS capture id | `status + createdAt`, `fileHash`, `createdAt` |
 | `rules` | Default rule set | `key` unique |
 
 The unique analysis index only applies to rows with a string `fileHash`, so demo and legacy rows do not collide.
@@ -48,11 +48,11 @@ The unique analysis index only applies to rows with a string `fileHash`, so demo
 2. Stream it to `os.tmpdir()/packetanalyzer/<uuid>-<name>`.
 3. Read the first four bytes and accept only classic PCAP magic values; reject pcapng.
 4. Hash the file and normalize/hash the rules.
-5. If an analysis with the same key exists, delete the temp file and return it with `reused: true`.
-6. Otherwise create a job and enqueue it.
-7. A worker thread reads the file and runs `parsePcap`, emitting progress every 5,000 packets.
-8. On completion, the API writes the analysis, sets the job to ready, and deletes the temp file.
-9. On worker error, timeout, missing file, or persistence error, the job is marked failed and the temp file is removed.
+5. If an analysis with the same key exists, delete the staging file and return it with `reused: true`.
+6. Store the capture bytes in GridFS, create a job with the GridFS `storageId`, delete the staging file, and enqueue it.
+7. A worker thread downloads the GridFS object to a fresh temp file and runs `parsePcap`, emitting progress every 5,000 packets.
+8. On completion, the API writes the analysis, sets the job to ready, and deletes the temp file and GridFS object.
+9. On worker error, timeout, missing object, or persistence error, the job is marked failed and the staged files are removed.
 
 ## Parser scope
 
@@ -77,11 +77,11 @@ The active normalized rule set is stored with the analysis, so changing rules la
 | Non-PCAP upload | 400 before a job is created; temp file deleted |
 | Oversized upload | Multer 400; partial file cleaned by the error middleware |
 | Duplicate capture + rules | 200 with the existing run, no new job |
-| Worker parse error | Job `failed`, error saved, temp file deleted |
-| Worker timeout | Worker terminated, job `failed`, temp file deleted |
-| Missing temp file on resume | Job `failed` with a visible error |
-| MongoDB write failure | Job `failed`; the temp file is deleted |
-| API restart | Queued/processing jobs are requeued if the temp file still exists |
+| Worker parse error | Job `failed`, error saved, temp file and GridFS object deleted |
+| Worker timeout | Worker terminated, job `failed`, temp file and GridFS object deleted |
+| Missing GridFS object on resume | Job `failed` with a visible error |
+| MongoDB write failure | Job `failed`; the capture objects are deleted |
+| API restart | Queued/processing jobs are requeued and download the capture from GridFS |
 
 ## Observability
 
@@ -94,7 +94,7 @@ The active normalized rule set is stored with the analysis, so changing rules la
 
 ## Limits
 
-- The queue is MongoDB-backed and claimed atomically. Temp files remain local to the receiving node; shared object storage is the next step for stateless multi-instance analysis.
+- The queue is MongoDB-backed and claimed atomically, and captures are stored in GridFS. Any API instance can download and process a queued job. At very high upload volume, move capture objects to S3/R2 and keep only job metadata in Mongo.
 - The API stores summaries, not raw payloads.
 - The parser is single-threaded per capture; concurrency is limited by `ANALYZE_CONCURRENCY`.
 - 500 flows and 120 trace packets are persisted per run; larger captures are truncated in the stored view, not in the counts.

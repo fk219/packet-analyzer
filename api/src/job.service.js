@@ -8,6 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { config } from './config.js';
 import { Analysis, AnalysisJob, PARSER_VERSION } from './models.js';
 import { getRules, rulesHash } from './rules.js';
+import { deleteCapture, downloadCapture, putCapture } from './storage.js';
 
 const TEMP_DIR = path.join(os.tmpdir(), 'packetanalyzer');
 let active = 0;
@@ -62,7 +63,7 @@ export async function cleanupFile(filePath) {
 
 export const serializeJob = (doc) => {
   const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
-  const { _id, __v, filePath, ...rest } = plain;
+  const { _id, __v, filePath, storageId, ...rest } = plain;
   return { id: String(_id), ...rest };
 };
 
@@ -83,18 +84,33 @@ export async function createJob({ filePath, filename, fileSize }) {
     return { reused: true, run: serialize(existing) };
   }
 
-  const job = await AnalysisJob.create({
-    fileHash,
-    rulesHash: rulesKey,
-    parserVersion: PARSER_VERSION,
-    filename,
-    filePath,
-    fileSize,
-    status: 'queued'
-  });
+  let storageId;
+  try {
+    storageId = await putCapture(filePath, filename, {
+      fileHash,
+      fileSize,
+      rulesHash: rulesKey
+    });
 
-  pump();
-  return { reused: false, job: serializeJob(job) };
+    const job = await AnalysisJob.create({
+      fileHash,
+      rulesHash: rulesKey,
+      parserVersion: PARSER_VERSION,
+      filename,
+      filePath: '',
+      storageId,
+      fileSize,
+      status: 'queued'
+    });
+
+    await cleanupFile(filePath);
+    pump();
+    return { reused: false, job: serializeJob(job) };
+  } catch (error) {
+    if (storageId) await deleteCapture(storageId).catch(() => undefined);
+    await cleanupFile(filePath);
+    throw error;
+  }
 }
 
 /**
@@ -143,21 +159,35 @@ async function runJob(jobId, claimedJob = null) {
   job.progress = 0;
   await job.save();
 
+  let localPath = job.filePath;
+
   try {
-    const info = await stat(job.filePath);
-    if (!info.isFile()) throw new Error('Capture file is no longer available');
+    if (job.storageId) {
+      localPath = tempPathFor(job.filename);
+      await downloadCapture(job.storageId, localPath);
+    } else {
+      const info = await stat(job.filePath);
+      if (!info.isFile()) throw new Error('Capture file is no longer available');
+    }
   } catch (error) {
     job.status = 'failed';
     job.error = error.message;
     job.finishedAt = new Date();
     job.durationMs = Date.now() - startedAt;
     await job.save();
+    await cleanupFile(localPath).catch(() => undefined);
+    await deleteCapture(job.storageId).catch(() => undefined);
     return;
   }
 
   const rules = await getRules();
   let worker;
   let settled = false;
+
+  const cleanupCapture = async () => {
+    if (localPath) await cleanupFile(localPath).catch(() => undefined);
+    if (job.storageId) await deleteCapture(job.storageId).catch(() => undefined);
+  };
 
   const finish = async (error, payload) => {
     if (settled) return;
@@ -170,7 +200,7 @@ async function runJob(jobId, claimedJob = null) {
       job.finishedAt = new Date();
       job.durationMs = Date.now() - startedAt;
       await job.save();
-      await cleanupFile(job.filePath);
+      await cleanupCapture();
       return;
     }
 
@@ -209,7 +239,7 @@ async function runJob(jobId, claimedJob = null) {
       job.durationMs = Date.now() - startedAt;
       await job.save();
     } finally {
-      await cleanupFile(job.filePath);
+      await cleanupCapture();
     }
   };
 
@@ -220,7 +250,7 @@ async function runJob(jobId, claimedJob = null) {
 
   worker = new Worker(new URL('./workers/analyze.worker.js', import.meta.url), {
     workerData: {
-      filePath: job.filePath,
+      filePath: localPath,
       filename: job.filename,
       rules
     }

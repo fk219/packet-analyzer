@@ -46,7 +46,8 @@ const analysisJobSchema = new mongoose.Schema(
     rulesHash: { type: String, required: true },
     parserVersion: { type: Number, default: 1 },
     filename: { type: String, required: true },
-    filePath: { type: String, required: true },
+    filePath: { type: String, default: '' },
+    storageId: { type: mongoose.Schema.Types.ObjectId, default: null },
     fileSize: { type: Number, required: true },
     status: {
       type: String,
