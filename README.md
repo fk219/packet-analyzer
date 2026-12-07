@@ -12,6 +12,14 @@ It is for developers who want to see how a DPI pipeline works without a desktop 
 
 Part of [Furqan Khan's portfolio](https://furqankhan.dev).
 
+## Review this project
+
+- [Case study](docs/case-study.md): the DPI chain, restart safety, and trade-offs.
+- [Architecture](docs/architecture.svg): upload path, GridFS, dedupe, durable jobs, worker parse, and rule snapshots.
+- [90-second walkthrough](docs/walkthrough.md): the exact lab path and what to say.
+- [Security and performance pass](docs/security-performance.md): operator gating, rate limits, indexes, and the parser benchmark.
+- [CI](https://github.com/fk219/packet-analyzer/actions/workflows/ci.yml): 10 API tests plus web Playwright flows.
+
 **Live:** https://packetanalyzer.furqankhan.dev · **API readiness:** https://packet-analyzer-api-ud0m.onrender.com/api/health/ready · **Source:** https://github.com/fk219/packet-analyzer · **Case study:** https://furqankhan.dev
 
 ## What it is

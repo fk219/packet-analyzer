@@ -1,0 +1,13 @@
+flowchart LR
+  W[React lab<br/>Vercel] -->|multipart| API[Express API]
+  API --> MU[multer diskStorage<br/>stage in temp file]
+  MU --> M4[PCAP magic check<br/>4 bytes]
+  M4 --> SHA[SHA-256 content hash]
+  SHA --> GFS[(GridFS<br/>durable capture bytes)]
+  SHA --> DEDUPE[Dedupe lookup<br/>fileHash + rulesHash + parserVersion]
+  API --> JOB[AnalysisJob<br/>durable row + progress]
+  JOB --> Q[Mongo claim queue]
+  Q --> WK[Worker thread<br/>parsePcap off the event loop]
+  WK --> AN[(Analysis document<br/>flows + rule snapshot)]
+  AN --> HIST[Run history<br/>old runs keep their rules]
+  API --> H[/health + ready + metrics/]
