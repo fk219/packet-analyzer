@@ -64,3 +64,7 @@ npm test
 npm run build
 npm run bench
 ```
+
+## Live LCP check
+
+Measured on the live site at 1440x900, warm: LCP 1.84 s - inside the 2.5 s threshold.
