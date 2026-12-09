@@ -1,0 +1,35 @@
+﻿<template>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <style>
+    #root { position: absolute; inset: 0; background: #0d0d0d; overflow: hidden; }
+    .line {
+      position: absolute;
+      left: 100px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: "Inter", sans-serif;
+      font-weight: 800;
+      font-size: 118px;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: #f4f1e8;
+      text-transform: uppercase;
+    }
+    .hit {
+      background: #ff4a1f;
+      color: #0d0d0d;
+      padding: 0 18px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s3" data-width="1920" data-height="1080">
+    <p id="t" class="line">Who is <span class="hit">talking.</span></p>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#t", { opacity: 0, x: -44 }, { opacity: 1, x: 0, duration: 0.32, ease: "power4.out" }, 0.02);
+    tl.to("#t", { opacity: 0, duration: 0.2, ease: "power2.in" }, 1.16);
+    window.__timelines["s3"] = tl;
+  </script>
+</template>

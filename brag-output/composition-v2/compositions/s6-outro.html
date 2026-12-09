@@ -1,0 +1,65 @@
+﻿<template>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <style>
+    #root { position: absolute; inset: 0; background: #0d0d0d; overflow: hidden; }
+    .mark {
+      position: absolute;
+      left: 96px;
+      top: 306px;
+      font-family: "Inter", sans-serif;
+      font-weight: 900;
+      font-size: 132px;
+      letter-spacing: -0.045em;
+      line-height: 0.98;
+      margin: 0;
+      text-transform: uppercase;
+      color: #f4f1e8;
+    }
+    .slash { color: #ff4a1f; }
+    .bar {
+      position: absolute;
+      left: 100px;
+      top: 246px;
+      width: 210px;
+      height: 10px;
+      background: #ff4a1f;
+    }
+    .tag {
+      position: absolute;
+      left: 100px;
+      top: 636px;
+      font-family: "Inter", sans-serif;
+      font-weight: 700;
+      font-size: 44px;
+      letter-spacing: -0.01em;
+      color: #f4f1e8;
+    }
+    .url {
+      position: absolute;
+      left: 100px;
+      top: 726px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      letter-spacing: 0.12em;
+      color: rgba(244, 241, 232, 0.5);
+    }
+  </style>
+
+  <div id="root" data-composition-id="s6" data-width="1920" data-height="1080">
+    <h1 id="mark" class="mark">Packet<span class="slash">/</span><br />Analyzer</h1>
+    <span id="bar" class="bar" data-layout-ignore></span>
+    <p id="tag" class="tag">The wire, in plain sight.</p>
+    <p id="url" class="url">packetanalyzer.furqankhan.dev</p>
+
+    <audio id="land" data-start="0.1" data-duration="0.12" data-track-index="8" data-volume="0.55" src="assets/sfx/land.ogg"></audio>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#mark", { opacity: 0, y: 30, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.6, ease: "power4.out" }, 0.08);
+    tl.fromTo("#bar", { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1, duration: 0.42, ease: "power3.out" }, 0.48);
+    tl.fromTo("#tag", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out" }, 0.6);
+    tl.fromTo("#url", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 1.1);
+    window.__timelines["s6"] = tl;
+  </script>
+</template>

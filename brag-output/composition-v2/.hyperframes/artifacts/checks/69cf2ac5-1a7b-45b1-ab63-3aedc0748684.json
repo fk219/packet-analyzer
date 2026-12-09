@@ -1,0 +1,252 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "nested_media_start_basis_ambiguous",
+        "severity": "warning",
+        "message": "<audio id=\"land\"> has data-start=\"0.1\" inside a sub-composition. Nested media timing is local to its composition by default; a nonzero value can be confused with a legacy root-global timestamp.",
+        "selector": "#land",
+        "dataAttributes": {},
+        "sourceFile": "E:\\FKodeLabs\\Portfolio Projects\\PacketAnalyzer\\brag-output\\composition-v2\\compositions\\s6-outro.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Keep data-start=\"0.1\" if it is composition-local. If this is a legacy root-global timestamp, add data-hf-media-start-basis=\"global\"; otherwise convert it to local time by subtracting the host start."
+      }
+    ],
+    "filesScanned": 7
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 1.178,
+        "selector": "#lab",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": -18.66,
+          "top": -21.13,
+          "right": 1963.55,
+          "bottom": 1093.87,
+          "width": 1982.21,
+          "height": 1114.99
+        },
+        "containerSelector": "#s1 > div:nth-of-type(1) > div:nth-of-type(1)",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 18.66,
+          "right": 43.55,
+          "top": 21.13,
+          "bottom": 13.87
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "lab",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s1-lab.html",
+        "bbox": {
+          "x": -18.66,
+          "y": -21.13,
+          "width": 1982.21,
+          "height": 1114.99
+        },
+        "firstSeen": 1.178,
+        "lastSeen": 3.533,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          1.178,
+          3.533
+        ]
+      }
+    ],
+    "duration": 21.2,
+    "samples": [
+      1.178,
+      3.533,
+      5.889,
+      8.244,
+      10.6,
+      12.956,
+      15.311,
+      17.667,
+      20.022
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 1,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.178,
+      5.889,
+      10.6,
+      15.311,
+      20.022
+    ],
+    "checked": 4,
+    "passed": 4
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"WHO IS TALKING.\" (3 words) is on screen 0.73 s (±0.01 s), under its 1.05 s floor: hold it about 0.5 s + 0.3 s a word (1.40 s here) before it leaves or changes; see references/motion.md.",
+        "text": "WHO IS TALKING.",
+        "selector": "#t",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s3-card-who.html",
+        "bbox": {
+          "x": 79.99,
+          "y": 587,
+          "width": 1000.8500000000001,
+          "height": 142
+        },
+        "time": 7.474,
+        "words": 3,
+        "seconds": 0.733,
+        "floorSeconds": 1.05,
+        "measured": [
+          {
+            "time": 7.108,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.233,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.358,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.482,
+            "opacity": 0.55,
+            "heightPx": 142
+          },
+          {
+            "time": 7.607,
+            "opacity": 0.98,
+            "heightPx": 142
+          },
+          {
+            "time": 7.732,
+            "opacity": 1,
+            "heightPx": 142
+          },
+          {
+            "time": 7.856,
+            "opacity": 1,
+            "heightPx": 142
+          },
+          {
+            "time": 7.981,
+            "opacity": 1,
+            "heightPx": 142
+          },
+          {
+            "time": 8.106,
+            "opacity": 0.94,
+            "heightPx": 142
+          },
+          {
+            "time": 8.231,
+            "opacity": 0.27,
+            "heightPx": 142
+          },
+          {
+            "time": 8.355,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 8.48,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 170
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}
