@@ -1,0 +1,1 @@
+﻿PacketAnalyzer: the classic DPI chain in the open. Magic-checked uploads dedupe content-addressed, parse in a worker at 23,000+ packets a second off the event loop, classify apps from the TLS handshake alone, and keep a rule snapshot with every run - same file, same rules, same verdict.

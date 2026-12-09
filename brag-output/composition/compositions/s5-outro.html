@@ -1,0 +1,100 @@
+<template>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #071018;
+      background-image:
+        linear-gradient(rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 80% -10%, rgba(88, 225, 255, 0.12), transparent 34rem);
+      background-size: 42px 42px, 42px 42px, auto;
+      font-family: "Inter", sans-serif;
+      color: #e9f7f8;
+      overflow: hidden;
+    }
+    .s5-name {
+      position: absolute;
+      left: 110px;
+      top: 350px;
+      font-family: "Inter", sans-serif;
+      font-weight: 700;
+      font-size: 140px;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .s5-dot {
+      position: absolute;
+      left: 985px;
+      top: 452px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #c7ff5e;
+    }
+    .s5-tag {
+      position: absolute;
+      left: 118px;
+      top: 570px;
+      font-size: 46px;
+      font-weight: 500;
+      color: rgba(233, 247, 248, 0.75);
+    }
+    .s5-links {
+      position: absolute;
+      left: 120px;
+      top: 710px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      color: rgba(233, 247, 248, 0.6);
+    }
+  </style>
+
+  <div id="root" data-composition-id="s5" data-width="1920" data-height="1080">
+    <div id="s5-name-clip" class="clip" data-start="0.2" data-duration="3.4" data-track-index="2">
+      <h1 id="s5-name" class="s5-name">PacketAnalyzer</h1>
+    </div>
+    <div id="s5-dot-clip" class="clip" data-start="0.95" data-duration="2.65" data-track-index="2">
+      <span id="s5-dot" class="s5-dot" data-layout-ignore></span>
+    </div>
+    <div id="s5-tag-clip" class="clip" data-start="1.15" data-duration="2.45" data-track-index="2">
+      <p id="s5-tag" class="s5-tag">The DPI chain, out in the open.</p>
+    </div>
+    <div id="s5-links-clip" class="clip" data-start="1.7" data-duration="1.9" data-track-index="2">
+      <p id="s5-links" class="s5-links">packetanalyzer.furqankhan.dev</p>
+    </div>
+
+    <!-- SFX -->
+    <audio id="s5-land" data-start="0.35" data-duration="0.12" data-track-index="8" data-volume="0.5" src="assets/sfx/logo-land.ogg"></audio>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s5-name",
+      { opacity: 0, filter: "blur(12px)", y: 22 },
+      { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.6, ease: "power4.out" },
+      0.2
+    );
+    tl.fromTo(
+      "#s5-dot",
+      { opacity: 0, scale: 0.4 },
+      { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(2.2)" },
+      0.95
+    );
+    tl.fromTo(
+      "#s5-tag",
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" },
+      1.15
+    );
+    tl.fromTo(
+      "#s5-links",
+      { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" },
+      1.7
+    );
+    window.__timelines["s5"] = tl;
+  </script>
+</template>

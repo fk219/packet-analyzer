@@ -1,0 +1,155 @@
+<template>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #071018;
+      background-image:
+        linear-gradient(rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 80% -10%, rgba(88, 225, 255, 0.12), transparent 34rem);
+      background-size: 42px 42px, 42px 42px, auto;
+      font-family: "Inter", sans-serif;
+      color: #e9f7f8;
+      overflow: hidden;
+    }
+    .s3-kicker {
+      position: absolute;
+      top: 72px;
+      left: 120px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(233, 247, 248, 0.55);
+    }
+    .s3-panel {
+      position: absolute;
+      left: 200px;
+      top: 240px;
+      width: 1420px;
+      background: #0a1720;
+      border: 1px solid #17303c;
+      border-radius: 12px;
+      padding: 44px 50px;
+    }
+    .s3-job {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 23px;
+      color: #58e1ff;
+      letter-spacing: 0.1em;
+    }
+    .s3-counters {
+      display: flex;
+      gap: 60px;
+      margin-top: 30px;
+    }
+    .s3-counter-num {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 56px;
+      font-weight: 700;
+      color: #e9f7f8;
+    }
+    .s3-counter-label {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 20px;
+      color: #7f9ba6;
+      margin-top: 6px;
+    }
+    .s3-bar {
+      margin-top: 40px;
+      height: 16px;
+      border-radius: 8px;
+      background: #0d1e29;
+      overflow: hidden;
+    }
+    .s3-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #58e1ff;
+      border-radius: 8px;
+    }
+    .s3-rate {
+      position: absolute;
+      left: 200px;
+      top: 660px;
+      background: #0d1e29;
+      border: 1px solid #244756;
+      border-radius: 10px;
+      padding: 24px 40px;
+      opacity: 0;
+    }
+    .s3-rate-num {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 44px;
+      font-weight: 700;
+      color: #c7ff5e;
+    }
+    .s3-rate-label {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 20px;
+      color: #7f9ba6;
+      margin-top: 4px;
+    }
+    .s3-sub {
+      position: absolute;
+      left: 200px;
+      top: 830px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 25px;
+      color: #7f9ba6;
+      opacity: 0;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s3" data-width="1920" data-height="1080">
+    <div id="s3-kicker-clip" class="clip" data-start="0.05" data-duration="4.95" data-track-index="1">
+      <p id="s3-kicker" class="s3-kicker">Worker thread · Event loop unblocked</p>
+    </div>
+
+    <div id="s3-panel-clip" class="clip" data-start="0.15" data-duration="4.85" data-track-index="2">
+      <div id="s3-panel" class="s3-panel">
+        <span class="s3-job">job 7f2 · parsing demo-capture.pcap</span>
+        <div class="s3-counters">
+          <div>
+            <p class="s3-counter-num">20,003</p>
+            <p class="s3-counter-label">packets</p>
+          </div>
+          <div>
+            <p class="s3-counter-num">863 ms</p>
+            <p class="s3-counter-label">wall time</p>
+          </div>
+        </div>
+        <div class="s3-bar"><div id="s3-bar-fill" class="s3-bar-fill"></div></div>
+      </div>
+    </div>
+
+    <div id="s3-rate-clip" class="clip" data-start="2.9" data-duration="2.1" data-track-index="3">
+      <div id="s3-rate" class="s3-rate">
+        <p class="s3-rate-num">23,178 pkt/s</p>
+        <p class="s3-rate-label">100 MiB capture: 356,568 pkt/s</p>
+      </div>
+    </div>
+
+    <div id="s3-sub-clip" class="clip" data-start="3.7" data-duration="1.3" data-track-index="4">
+      <p id="s3-sub" class="s3-sub">progress messages every 5,000 packets</p>
+    </div>
+
+    <!-- SFX -->
+    <audio id="s3-t1" data-start="1.1" data-duration="0.06" data-track-index="8" data-volume="0.45" src="assets/sfx/tick-soft.ogg"></audio>
+    <audio id="s3-t2" data-start="1.8" data-duration="0.06" data-track-index="8" data-volume="0.45" src="assets/sfx/tick-soft.ogg"></audio>
+    <audio id="s3-t3" data-start="2.9" data-duration="0.06" data-track-index="8" data-volume="0.6" src="assets/sfx/flip.ogg"></audio>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s3-kicker", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#s3-panel", { opacity: 0, y: 32 }, { opacity: 1, y: 0, duration: 0.55, ease: "power4.out" }, 0.15);
+    tl.fromTo("#s3-bar-fill", { width: "0%" }, { width: "100%", duration: 2.4, ease: "power1.inOut" }, 0.7);
+    tl.fromTo("#s3-rate", { opacity: 0, y: 24, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "power3.out" }, 2.9);
+    tl.fromTo("#s3-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 3.7);
+    tl.to(["#s3-kicker-clip", "#s3-panel-clip", "#s3-rate-clip", "#s3-sub-clip"], { opacity: 0, duration: 0.3, ease: "power2.in" }, 4.65);
+    window.__timelines["s3"] = tl;
+  </script>
+</template>

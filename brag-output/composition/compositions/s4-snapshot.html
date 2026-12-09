@@ -1,0 +1,147 @@
+<template>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #071018;
+      background-image:
+        linear-gradient(rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 80% -10%, rgba(88, 225, 255, 0.12), transparent 34rem);
+      background-size: 42px 42px, 42px 42px, auto;
+      font-family: "Inter", sans-serif;
+      color: #e9f7f8;
+      overflow: hidden;
+    }
+    .s4-kicker {
+      position: absolute;
+      top: 72px;
+      left: 120px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(233, 247, 248, 0.55);
+    }
+    .s4-rows {
+      position: absolute;
+      left: 200px;
+      top: 210px;
+      width: 1020px;
+    }
+    .s4-row {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      background: #0a1720;
+      border: 1px solid #17303c;
+      border-radius: 10px;
+      padding: 26px 36px;
+      margin-bottom: 22px;
+      opacity: 0;
+    }
+    .s4-sig {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 23px;
+      font-weight: 700;
+      color: #58e1ff;
+      width: 220px;
+      flex-shrink: 0;
+    }
+    .s4-host {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 23px;
+      color: #e9f7f8;
+    }
+    .s4-app {
+      margin-left: auto;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #c7ff5e;
+    }
+    .s4-snap {
+      position: absolute;
+      left: 200px;
+      top: 690px;
+      width: 1020px;
+      background: #0d1e29;
+      border: 1px solid #244756;
+      border-radius: 10px;
+      padding: 26px 36px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 23px;
+      color: #e9f7f8;
+      opacity: 0;
+    }
+    .s4-snap em {
+      font-style: normal;
+      color: #ffb45e;
+      font-weight: 700;
+    }
+    .s4-side {
+      position: absolute;
+      left: 1330px;
+      top: 260px;
+      width: 480px;
+      font-size: 25px;
+      color: #7f9ba6;
+      line-height: 1.6;
+    }
+    .s4-side strong { color: #e9f7f8; }
+  </style>
+
+  <div id="root" data-composition-id="s4" data-width="1920" data-height="1080">
+    <div id="s4-kicker-clip" class="clip" data-start="0.05" data-duration="5.65" data-track-index="1">
+      <p id="s4-kicker" class="s4-kicker">Classify · Snapshot · Reproduce</p>
+    </div>
+
+    <div id="s4-rows-clip" class="clip" data-start="0.2" data-duration="5.5" data-track-index="2">
+      <div id="s4-rows" class="s4-rows">
+        <div id="s4-r1" class="s4-row">
+          <span class="s4-sig">TLS SNI</span>
+          <span class="s4-host">web.whatsapp.com</span>
+          <span class="s4-app">WHATSAPP</span>
+        </div>
+        <div id="s4-r2" class="s4-row">
+          <span class="s4-sig">DNS</span>
+          <span class="s4-host">www.spotify.com</span>
+          <span class="s4-app">SPOTIFY</span>
+        </div>
+        <div id="s4-r3" class="s4-row">
+          <span class="s4-sig">HTTP HOST</span>
+          <span class="s4-host">news.ycombinator.com</span>
+          <span class="s4-app">BROWSER</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="s4-snap-clip" class="clip" data-start="2.7" data-duration="3" data-track-index="3">
+      <div id="s4-snap" class="s4-snap">rules snapshot <em>v3</em> — stored with the run · 18-app catalogue</div>
+    </div>
+
+    <div id="s4-side-clip" class="clip" data-start="1.6" data-duration="4.1" data-track-index="4">
+      <p id="s4-side" class="s4-side"><strong>History keeps its rules.</strong> Changing rules changes the next analysis, never the record — a verdict reproduces.</p>
+    </div>
+
+    <!-- SFX -->
+    <audio id="s4-t1" data-start="0.85" data-duration="0.06" data-track-index="8" data-volume="0.5" src="assets/sfx/tick-soft.ogg"></audio>
+    <audio id="s4-t2" data-start="1.5" data-duration="0.06" data-track-index="8" data-volume="0.5" src="assets/sfx/tick-soft.ogg"></audio>
+    <audio id="s4-t3" data-start="2.15" data-duration="0.06" data-track-index="8" data-volume="0.5" src="assets/sfx/tick-soft.ogg"></audio>
+    <audio id="s4-t4" data-start="2.75" data-duration="0.06" data-track-index="8" data-volume="0.5" src="assets/sfx/tick-soft.ogg"></audio>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s4-kicker", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#s4-r1", { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 0.85);
+    tl.fromTo("#s4-r2", { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 1.5);
+    tl.fromTo("#s4-r3", { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 2.15);
+    tl.fromTo("#s4-side", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 1.6);
+    tl.fromTo("#s4-snap", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 2.7);
+    tl.to(["#s4-kicker-clip", "#s4-rows-clip", "#s4-snap-clip", "#s4-side-clip"], { opacity: 0, duration: 0.3, ease: "power2.in" }, 5.35);
+    window.__timelines["s4"] = tl;
+  </script>
+</template>

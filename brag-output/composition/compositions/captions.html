@@ -1,0 +1,61 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .cap {
+      position: absolute;
+      left: 120px;
+      bottom: 84px;
+      background: rgba(10, 23, 32, 0.9);
+      color: #e9f7f8;
+      font-family: "Inter", sans-serif;
+      font-weight: 600;
+      font-size: 30px;
+      line-height: 1;
+      padding: 20px 30px;
+      border-radius: 10px;
+      border: 1px solid rgba(88, 225, 255, 0.25);
+    }
+    .cap em {
+      color: #c7ff5e;
+      font-style: normal;
+    }
+  </style>
+
+  <div id="root" data-composition-id="caps" data-width="1920" data-height="1080">
+    <div id="cap-1" class="clip" data-start="0.5" data-duration="2.5" data-track-index="2">
+      <p id="cap1-text" class="cap">A PCAP is not a document.</p>
+    </div>
+    <div id="cap-2" class="clip" data-start="3.4" data-duration="4.6" data-track-index="2">
+      <p id="cap2-text" class="cap">Same file, same rules, <em>same run.</em></p>
+    </div>
+    <div id="cap-3" class="clip" data-start="8.6" data-duration="4.4" data-track-index="2">
+      <p id="cap3-text" class="cap"><em>23,178</em> packets a second.</p>
+    </div>
+    <div id="cap-4" class="clip" data-start="13.6" data-duration="5.1" data-track-index="2">
+      <p id="cap4-text" class="cap">History keeps the rules.</p>
+    </div>
+    <div id="cap-5" class="clip" data-start="19.4" data-duration="2.9" data-track-index="2">
+      <p id="cap5-text" class="cap">Out in the open.</p>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const entries = [
+      ["#cap1-text", 0.5],
+      ["#cap2-text", 3.4],
+      ["#cap3-text", 8.6],
+      ["#cap4-text", 13.6],
+      ["#cap5-text", 19.4]
+    ];
+    entries.forEach(([sel, at]) => {
+      tl.fromTo(sel, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, at);
+    });
+    window.__timelines["caps"] = tl;
+  </script>
+</template>

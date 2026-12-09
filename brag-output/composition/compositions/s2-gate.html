@@ -1,0 +1,120 @@
+<template>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #071018;
+      background-image:
+        linear-gradient(rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 225, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 80% -10%, rgba(88, 225, 255, 0.12), transparent 34rem);
+      background-size: 42px 42px, 42px 42px, auto;
+      font-family: "Inter", sans-serif;
+      color: #e9f7f8;
+      overflow: hidden;
+    }
+    .s2-kicker {
+      position: absolute;
+      top: 72px;
+      left: 120px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(233, 247, 248, 0.55);
+    }
+    .s2-rows {
+      position: absolute;
+      left: 200px;
+      top: 240px;
+      width: 1420px;
+    }
+    .s2-row {
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      background: #0a1720;
+      border: 1px solid #17303c;
+      border-radius: 10px;
+      padding: 34px 44px;
+      margin-bottom: 26px;
+      opacity: 0;
+    }
+    .s2-step {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #58e1ff;
+      width: 300px;
+      flex-shrink: 0;
+    }
+    .s2-val {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 27px;
+      color: #e9f7f8;
+    }
+    .s2-verdict {
+      margin-left: auto;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 25px;
+      font-weight: 700;
+      color: #c7ff5e;
+    }
+    .s2-sub {
+      position: absolute;
+      left: 200px;
+      top: 820px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 25px;
+      color: #7f9ba6;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s2" data-width="1920" data-height="1080">
+    <div id="s2-kicker-clip" class="clip" data-start="0.05" data-duration="5.15" data-track-index="1">
+      <p id="s2-kicker" class="s2-kicker">Upload gate · Checked in order</p>
+    </div>
+
+    <div id="s2-rows-clip" class="clip" data-start="0.2" data-duration="5" data-track-index="2">
+      <div id="s2-rows" class="s2-rows">
+        <div id="s2-r1" class="s2-row">
+          <span class="s2-step">01 · MAGIC</span>
+          <span class="s2-val">0a0d0d0a — four bytes</span>
+          <span class="s2-verdict">valid</span>
+        </div>
+        <div id="s2-r2" class="s2-row">
+          <span class="s2-step">02 · HASH</span>
+          <span class="s2-val">sha-256 → a3f9c1… → GridFS</span>
+          <span class="s2-verdict">stored</span>
+        </div>
+        <div id="s2-r3" class="s2-row">
+          <span class="s2-step">03 · DEDUPE</span>
+          <span class="s2-val">(fileHash, rulesHash, parserVersion)</span>
+          <span class="s2-verdict">reused: true</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="s2-sub-clip" class="clip" data-start="3.2" data-duration="2" data-track-index="3">
+      <p id="s2-sub" class="s2-sub">a re-upload returns the existing run — not a new one</p>
+    </div>
+
+    <!-- SFX -->
+    <audio id="s2-t1" data-start="0.85" data-duration="0.06" data-track-index="8" data-volume="0.5" src="assets/sfx/tick-soft.ogg"></audio>
+    <audio id="s2-t2" data-start="1.7" data-duration="0.06" data-track-index="8" data-volume="0.5" src="assets/sfx/tick-soft.ogg"></audio>
+    <audio id="s2-t3" data-start="2.55" data-duration="0.06" data-track-index="8" data-volume="0.6" src="assets/sfx/tick-soft.ogg"></audio>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s2-kicker", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#s2-r1", { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 0.85);
+    tl.fromTo("#s2-r2", { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 1.7);
+    tl.fromTo("#s2-r3", { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 2.55);
+    tl.fromTo("#s2-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 3.2);
+    tl.to(["#s2-kicker-clip", "#s2-rows-clip", "#s2-sub-clip"], { opacity: 0, duration: 0.3, ease: "power2.in" }, 4.85);
+    window.__timelines["s2"] = tl;
+  </script>
+</template>
